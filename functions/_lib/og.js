@@ -48,18 +48,38 @@ export function decodeEntities(text) {
 }
 
 export function htmlToText(html) {
-  let s = String(html);
-  let prev;
-  do {
-    prev = s;
-    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\b[^>]*>/gi, ' ');
-    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*$/gi, ' ');
-    s = s.replace(/<br\s*\/?>/gi, ' ');
-    s = s.replace(/<\/(p|div|li|h[1-6]|tr|blockquote)\b[^>]*>/gi, ' ');
-    s = s.replace(/<[^>]+>/g, '');
-  } while (s !== prev);
-  s = decodeEntities(s);
-  return s.replace(/\s+/g, ' ').trim();
+  // Character scanner instead of regex tag-stripping: a single replace pass
+  // can be defeated by nesting (e.g. <scr<script>ipt>), and repeated passes
+  // still leave malformed-tag ambiguity. Here every '<' that starts a tag is
+  // consumed through its '>', and script/style bodies are skipped wholesale.
+  const src = String(html);
+  const lower = src.toLowerCase();
+  let out = '';
+  let i = 0;
+  while (i < src.length) {
+    if (src[i] !== '<') { out += src[i]; i += 1; continue; }
+    let j = i + 1;
+    const closing = src[j] === '/';
+    if (closing) j += 1;
+    if (!/[a-zA-Z!?]/.test(src[j] || '')) { out += src[i]; i += 1; continue; }
+    let name = '';
+    while (j < src.length && /[a-zA-Z0-9]/.test(src[j])) { name += lower[j]; j += 1; }
+    const gt = src.indexOf('>', j);
+    if (gt === -1) break; // unterminated tag: drop the rest
+    i = gt + 1;
+    if (!closing && (name === 'script' || name === 'style')) {
+      const endTag = lower.indexOf('</' + name, i);
+      if (endTag === -1) { i = src.length; }
+      else {
+        const endGt = src.indexOf('>', endTag);
+        i = endGt === -1 ? src.length : endGt + 1;
+      }
+      out += ' ';
+    } else if (name === 'br' || (closing && /^(p|div|li|h[1-6]|tr|blockquote)$/.test(name))) {
+      out += ' ';
+    }
+  }
+  return decodeEntities(out).replace(/\s+/g, ' ').trim();
 }
 
 export function truncate(text, max = 110) {

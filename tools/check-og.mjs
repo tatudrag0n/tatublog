@@ -33,7 +33,7 @@ function ok(cond, label, detail) {
 
 // 1) インラインスクリプトの構文チェック
 console.log('[1] inline script syntax');
-const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\s*>/gi)].map((m) => m[1]);
+const scripts = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script\b[^>]*>/gi)].map((m) => m[1]);
 ok(scripts.length >= 1, 'inline <script> found', String(scripts.length));
 for (const [i, src] of scripts.entries()) {
   try {

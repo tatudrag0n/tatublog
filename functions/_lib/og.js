@@ -52,12 +52,12 @@ export function htmlToText(html) {
   let prev;
   do {
     prev = s;
-    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\b[^>]*>/gi, ' ');
+    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*$/gi, ' ');
+    s = s.replace(/<br\s*\/?>/gi, ' ');
+    s = s.replace(/<\/(p|div|li|h[1-6]|tr|blockquote)\b[^>]*>/gi, ' ');
+    s = s.replace(/<[^>]+>/g, '');
   } while (s !== prev);
-  s = s.replace(/<(script|style)\b[^>]*>[\s\S]*$/gi, ' ');
-  s = s.replace(/<br\s*\/?>/gi, ' ');
-  s = s.replace(/<\/(p|div|li|h[1-6]|tr|blockquote)>/gi, ' ');
-  s = s.replace(/<[^>]+>/g, '');
   s = decodeEntities(s);
   return s.replace(/\s+/g, ' ').trim();
 }

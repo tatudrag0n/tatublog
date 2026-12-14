@@ -49,7 +49,12 @@ export function decodeEntities(text) {
 
 export function htmlToText(html) {
   let s = String(html);
-  s = s.replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ');
+  let prev;
+  do {
+    prev = s;
+    s = s.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
+  } while (s !== prev);
+  s = s.replace(/<(script|style)\b[^>]*>[\s\S]*$/gi, ' ');
   s = s.replace(/<br\s*\/?>/gi, ' ');
   s = s.replace(/<\/(p|div|li|h[1-6]|tr|blockquote)>/gi, ' ');
   s = s.replace(/<[^>]+>/g, '');

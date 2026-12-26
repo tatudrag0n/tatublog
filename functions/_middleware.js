@@ -11,10 +11,30 @@ import {
   isCrawler
 } from './_lib/og.js';
 
+
+// セキュリティヘッダー。_headers は Pages Functions の応答には付かないため、
+// middleware を通る応答にも同じ内容を付ける (静的アセット側は _headers が担当)。
+const SECURITY_HEADERS = {
+  'Access-Control-Allow-Origin': 'https://tech.mct-official.com',
+  'Vary': 'Origin',
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob:; media-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com; frame-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+  'Strict-Transport-Security': 'max-age=15552000',
+};
+
+function withSecurityHeaders(res) {
+  const out = new Response(res.body, res);
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) out.headers.set(k, v);
+  return out;
+}
+
 export async function onRequest(context) {
   const { request, env, next } = context;
   const method = request.method;
-  if (method !== 'GET' && method !== 'HEAD') return next();
+  if (method !== 'GET' && method !== 'HEAD') return withSecurityHeaders(await next());
 
   const url = new URL(request.url);
   const looksLikeArticle =
@@ -22,20 +42,20 @@ export async function onRequest(context) {
   const crawler = isCrawler(request.headers.get('user-agent'));
   const isHome = url.pathname === '/' || url.pathname === '/index.html';
 
-  if (!looksLikeArticle && !(crawler && isHome)) return next();
+  if (!looksLikeArticle && !(crawler && isHome)) return withSecurityHeaders(await next());
 
   try {
     if (crawler) {
       const res = looksLikeArticle
         ? await renderCrawlerArticlePage(request, env, url)
         : await renderCrawlerHomePage(request, env, url);
-      if (res) return res;
+      if (res) return withSecurityHeaders(res);
     } else if (looksLikeArticle) {
       const res = await renderArticlePage(request, env, url);
-      if (res) return res;
+      if (res) return withSecurityHeaders(res);
     }
   } catch (e) {
     // 記事ページ生成に失敗しても、静的アセットにフォールバックして本文は必ず見せる
   }
-  return next();
+  return withSecurityHeaders(await next());
 }
